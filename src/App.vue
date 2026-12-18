@@ -19,8 +19,18 @@ const metricasPerformance = ref([])
 const carregando = ref(false)
 const erroApi = ref('')
 const relatorio = ref(null)
-
 const mostrarRelatorio = ref(false)
+
+const mensagemCarregamento = ref('Preparando avaliação...')
+let intervaloCarregamento = null
+
+const mensagensCarregamento = [
+  'Enviando os arquivos para avaliação...',
+  'Aguardando o processamento dos dados...',
+  'Calculando as métricas de performance...',
+  'Analisando as métricas de justiça algorítmica...',
+  'Finalizando a geração do relatório...',
+]
 
 // Métricas de performance
 const metricasPerformanceDisponiveis = [
@@ -100,6 +110,15 @@ async function gerarRelatorio() {
   erroApi.value = ''
   mostrarRelatorio.value = false
 
+  // Reinicia as mensagens de carregamento
+  let indiceMensagem = 0
+  mensagemCarregamento.value = mensagensCarregamento[indiceMensagem]
+
+  intervaloCarregamento = setInterval(() => {
+    indiceMensagem = (indiceMensagem + 1) % mensagensCarregamento.length
+    mensagemCarregamento.value = mensagensCarregamento[indiceMensagem]
+  }, 4000)
+
   try {
     const formulario = new FormData()
 
@@ -112,9 +131,7 @@ async function gerarRelatorio() {
 
     formulario.append('metricas_justica', metricasJustica.value.join(','))
 
-    const API_URL = import.meta.env.VITE_API_URL
-
-    // Envia os dados para o FastAPI hospedado no Render
+    // Envia os dados para o backend
     const resposta = await fetch(`${API_URL}/avaliar`, {
       method: 'POST',
       body: formulario,
@@ -123,7 +140,6 @@ async function gerarRelatorio() {
     // Verifica se houve erro HTTP
     if (!resposta.ok) {
       const textoErro = await resposta.text()
-
       throw new Error(`Erro HTTP ${resposta.status}: ${textoErro}`)
     }
 
@@ -135,7 +151,7 @@ async function gerarRelatorio() {
       throw new Error('O servidor respondeu, mas não retornou os resultados da avaliação.')
     }
 
-    // Armazena os resultados do relatório
+    // Armazena e apresenta o relatório
     relatorio.value = dados
     mostrarRelatorio.value = true
 
@@ -148,7 +164,12 @@ async function gerarRelatorio() {
         ? 'Não foi possível conectar ao backend. Verifique a conexão com a API.'
         : erro.message || 'Não foi possível gerar o relatório.'
   } finally {
+    // Interrompe a animação e limpa o estado de carregamento
+    clearInterval(intervaloCarregamento)
+    intervaloCarregamento = null
+
     carregando.value = false
+    mensagemCarregamento.value = 'Preparando avaliação...'
   }
 }
 
@@ -397,6 +418,20 @@ function nomeMetrica(chave) {
         Todos os campos obrigatórios foram preenchidos. O relatório está pronto para ser gerado.
       </div>
 
+      <!-- Indicador de carregamento -->
+
+      <div v-if="carregando" class="loading-container" role="status" aria-live="polite">
+        <div class="loading-spinner"></div>
+
+        <div class="loading-text">
+          <strong>Gerando relatório</strong>
+
+          <p>{{ mensagemCarregamento }}</p>
+
+          <span> Esse processo pode levar alguns instantes. Não feche esta página. </span>
+        </div>
+      </div>
+
       <!-- Botão -->
 
       <div class="actions">
@@ -406,7 +441,9 @@ function nomeMetrica(chave) {
           :class="{ ready: formularioValido && !carregando }"
           @click="gerarRelatorio"
         >
-          {{ carregando ? 'Gerando relatório...' : 'Gerar relatório' }}
+          <span v-if="carregando" class="button-spinner"></span>
+
+          {{ carregando ? 'Processando avaliação...' : 'Gerar relatório' }}
         </button>
       </div>
 
@@ -860,5 +897,118 @@ function nomeMetrica(chave) {
   color: #b71c1c;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   Indicador de carregamento
+========================================== */
+
+.loading-container {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+
+  width: 100%;
+  box-sizing: border-box;
+
+  padding: 20px;
+
+  background: #f0f7ff;
+  border: 1px solid #c7e0fa;
+  border-radius: 10px;
+
+  animation: aparecer 0.3s ease;
+}
+
+.loading-spinner {
+  width: 38px;
+  height: 38px;
+
+  flex-shrink: 0;
+
+  border: 4px solid #d5e7f8;
+  border-top: 4px solid #1976d2;
+  border-radius: 50%;
+
+  animation: girar 0.8s linear infinite;
+}
+
+.loading-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.loading-text strong {
+  display: block;
+
+  margin-bottom: 5px;
+
+  color: #155a96;
+  font-size: 15px;
+}
+
+.loading-text p {
+  margin: 0 0 5px;
+
+  color: #333;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.loading-text span {
+  color: #666;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Animação do botão */
+
+.button-spinner {
+  display: inline-block;
+
+  width: 14px;
+  height: 14px;
+
+  margin-right: 8px;
+
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+
+  vertical-align: middle;
+
+  animation: girar 0.8s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsividade */
+
+@media (max-width: 600px) {
+  .loading-container {
+    gap: 12px;
+    padding: 15px;
+  }
+
+  .loading-spinner {
+    width: 30px;
+    height: 30px;
+  }
 }
 </style>

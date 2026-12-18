@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import html2pdf from 'html2pdf.js'
 
 const props = defineProps({
   relatorio: {
@@ -83,10 +84,67 @@ function formatarPercentual(valor) {
 
   return `${(valor * 100).toFixed(2)}%`
 }
+
+const conteudoRelatorio = ref(null)
+
+// Gera e salva o relatório em PDF
+async function salvarPDF() {
+  const elemento = conteudoRelatorio.value
+
+  if (!elemento) {
+    console.error('Não foi possível localizar o conteúdo do relatório.')
+    return
+  }
+
+  // Remove caracteres que não podem ser utilizados no nome do arquivo
+  const nomeModelo = (props.relatorio?.modelo || 'modelo-sem-nome')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9-_]/g, '-')
+
+  const opcoes = {
+    margin: [10, 10, 10, 10],
+    filename: `FairReport-${nomeModelo}.pdf`,
+
+    image: {
+      type: 'jpeg',
+      quality: 0.98,
+    },
+
+    html2canvas: {
+      scale: 2,
+      useCORS: true,
+      backgroundColor: '#ffffff',
+      scrollY: 0,
+    },
+
+    jsPDF: {
+      unit: 'mm',
+      format: 'a4',
+      orientation: 'portrait',
+    },
+
+    pagebreak: {
+      mode: ['css', 'legacy'],
+    },
+  }
+
+  try {
+    await html2pdf().set(opcoes).from(elemento).save()
+  } catch (erro) {
+    console.error('Erro ao gerar o PDF:', erro)
+    alert('Não foi possível gerar o PDF. Tente novamente.')
+  }
+}
+
+// Disponibiliza a função para o componente modal
+defineExpose({
+  salvarPDF,
+})
 </script>
 
 <template>
-  <div class="report-view">
+  <div ref="conteudoRelatorio" class="report-view">
     <!-- Resumo do relatório -->
     <section class="report-summary">
       <p class="report-label">Modelo avaliado</p>
@@ -295,5 +353,25 @@ function formatarPercentual(valor) {
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* Evita dividir cartões entre páginas do PDF */
+.metric-card,
+.difference-card,
+.report-summary,
+.metric-section {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Garante que textos longos não ultrapassem a página */
+.report-view {
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.metric-card,
+.difference-card {
+  overflow-wrap: anywhere;
 }
 </style>

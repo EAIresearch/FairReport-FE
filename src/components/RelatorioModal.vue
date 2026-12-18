@@ -1,10 +1,5 @@
 <script setup>
-// onMounted:
-// Executa uma função quando o componente é inserido na tela.
-//
-// onUnmounted:
-// Executa uma função quando o componente é removido da tela.
-import { onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import RelatorioView from '@/views/RelatorioView.vue'
 
 defineProps({
@@ -15,6 +10,14 @@ defineProps({
 })
 
 const emit = defineEmits(['fechar'])
+
+// Referência ao componente do relatório
+const relatorioView = ref(null)
+
+// Executa a função de geração do PDF
+function salvarPDF() {
+  relatorioView.value?.salvarPDF()
+}
 
 function fecharComEsc(event) {
   if (event.key === 'Escape') {
@@ -53,10 +56,15 @@ onUnmounted(() => {
         </header>
 
         <div class="modal-body">
-          <RelatorioView :relatorio="relatorio" />
+          <RelatorioView ref="relatorioView" :relatorio="relatorio" />
         </div>
 
         <footer class="modal-footer">
+          <button type="button" class="button-save" @click="salvarPDF">
+            <span>↓</span>
+            Salvar em PDF
+          </button>
+
           <button type="button" class="button-close" @click="emit('fechar')">
             Fechar relatório
           </button>
@@ -177,6 +185,50 @@ onUnmounted(() => {
 
   .modal-footer {
     padding: 12px 16px;
+  }
+}
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.button-save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: 7px;
+  background: #198754;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-save:hover {
+  background: #146c43;
+}
+
+.button-save span {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+@media (max-width: 600px) {
+  .modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 12px 16px;
+  }
+
+  .button-save,
+  .button-close {
+    width: 100%;
   }
 }
 </style>
